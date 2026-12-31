@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "knowme-forge"
-version = "0.2.0"
-description = "Privacy-first local pipeline turning WeChat & QQ chat archives into a verified, incrementally maintained KnowMe AI Agent Skill + Relationship Graph."
+version = "0.3.0"
+description = "Privacy-first local pipeline turning WeChat, QQ & browser exports into a verified KnowMe AI Agent Skill + Relationship Graph + Zero-Secret Account Directory."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"

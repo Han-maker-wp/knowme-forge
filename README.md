@@ -133,6 +133,27 @@ knowme render --json
 knowme audit-skill --json
 ```
 
+### 5.5 浏览器书签、账号目录与会话元数据安全整理（可选）
+
+> **安全红线**：KnowMe Forge **绝不**读取或解密浏览器实时 `Login Data` / `Cookies` 数据库或系统钥匙串；只处理你通过浏览器官方界面主动导出的文件，并且**明文密码与原始 Cookie 值绝不写入 `know-me` 技能**。
+
+```bash
+# 1) 整理书签（支持 Chrome/Edge Bookmarks JSON、Netscape bookmarks.html），自动剥离 URL 敏感参数并分类
+knowme browser import-bookmarks --input /path/to/bookmarks.html --json
+
+# 2) 整理浏览器官方导出的密码 CSV：
+#    - 本地做密码健康体检（重复密码/弱密码/HTTP登录站点统计，不输出明文）
+#    - 生成零明文站点账号目录（渲染到 references/account-directory.md）
+#    - 可选生成去重分类的 KeePassXC 导入 CSV（0600 权限，导入 .kdbx 后立即 shred 销毁！）
+knowme browser organize-accounts --input /path/to/exported_passwords.csv --keepass-out ~/.local/share/knowme-forge/browser/keepass_import.csv --json
+
+# 3) 整理浏览器会话/Cookie 导出 JSON：立即丢弃所有原始 Cookie 值，仅保留已登录域名与有效期元数据
+knowme browser organize-sessions --input /path/to/exported_cookies.json --json
+
+# 渲染更新零明文目录 references/account-directory.md
+knowme render --json && knowme audit-skill --json
+```
+
 ### 6. 与 WeClone 联动（可选）
 
 如果你还想把脱敏后的数据喂给 [WeClone](https://github.com/xming521/WeClone) 做 Harness 或 LoRA 分身，一条命令即可导出标准 CSV：
@@ -166,6 +187,9 @@ knowme schedule-template
 | `knowme render` | 备份并安全更新 `SKILL.md` 托管区块与 `references/*.md`（含 `relationships.md`，强制审计） |
 | `knowme audit-skill` | 扫描 `know-me` 技能目录，确保零支付凭据/密钥/注入泄露 |
 | `knowme audit-repo` | 扫描 Git 仓库，确保零 `wxid_*`/数据库/密钥/个人路径泄露 |
+| `knowme browser import-bookmarks` | 整理导出书签（HTML/JSON）、自动分类并剥离 URL 令牌 |
+| `knowme browser organize-accounts` | 官方密码 CSV 本地健康体检 + 零明文账号目录 + KeePassXC 导入桥接 |
+| `knowme browser organize-sessions` | 提取已登录站点与有效期元数据（内存即弃原始 Cookie 值） |
 | `knowme export-weclone-csv` | 导出脱敏后的 WeClone 通用 CSV |
 | `knowme schedule-template` | 生成每周定时增量更新的 systemd timer / cron 配置 |
 

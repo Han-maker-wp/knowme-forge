@@ -49,6 +49,10 @@ FORBIDDEN_NETWORK_MODULES = frozenset(
 
 _WXID_RE = re.compile(r"\bwxid_[A-Za-z0-9_-]{6,}\b")
 _NT_QQ_HASH_RE = re.compile(r"\bnt_qq_[0-9a-fA-F]{16,}\b")
+_RAW_COOKIE_SECRET_RE = re.compile(
+    r"(?:(?:^|[\s;])(?:JSESSIONID|PHPSESSID|sessionid|connect\.sid|__Secure-[A-Za-z0-9_-]+)=[A-Za-z0-9._~+/-]{12,}|^Cookie:\s*[^\n]{16,})",
+    re.IGNORECASE | re.MULTILINE,
+)
 _SQLCIPHER_HEX_KEY_RE = re.compile(r"(?:PRAGMA\s+key\s*=\s*\"?x'|db_key['\"]?\s*[:=]\s*['\"])[0-9a-fA-F]{64}")
 _HOME_PATH_RE = re.compile(r"(?:/home/(?!user\b|runner\b|alice\b|bob\b|example\b|yourname\b)[a-zA-Z0-9._-]+/|/Users/(?!user\b|runner\b|alice\b|bob\b|example\b|yourname\b)[a-zA-Z0-9._-]+/|C:\\\\Users\\\\(?!user\b|alice\b|bob\b|example\b)[a-zA-Z0-9._-]+\\\\)")
 
@@ -69,6 +73,14 @@ _FORBIDDEN_REPO_FILENAMES = frozenset(
         "profile_info.db",
         "group_info.db",
         "recent_contact.db",
+        "login data",
+        "cookies",
+        "cookies.json",
+        "passwords.csv",
+        "account_directory.json",
+        "hygiene_report.json",
+        "session_inventory.json",
+        "bookmarks_clean.json",
     }
 )
 _FORBIDDEN_REPO_EXTS = frozenset({".db", ".db-wal", ".db-shm", ".kvdb", ".kdbx", ".tsv"})
@@ -94,6 +106,9 @@ def audit_skill_dir(skill_dir: Path) -> list[str]:
 
         if _PEM_BLOCK_RE.search(text):
             findings.append(f"{rel}: detected PEM private key block")
+
+        if _RAW_COOKIE_SECRET_RE.search(text):
+            findings.append(f"{rel}: detected raw browser session cookie secret")
 
         inj = detect_prompt_injection(text)
         if inj:
@@ -171,6 +186,9 @@ def audit_repo_dir(repo_dir: Path) -> list[str]:
 
             if _PEM_BLOCK_RE.search(text):
                 findings.append(f"{rel}: contains private key PEM block")
+
+            if _RAW_COOKIE_SECRET_RE.search(text):
+                findings.append(f"{rel}: contains raw browser session cookie secret")
 
             for m in _CN_ID_RE.finditer(text):
                 if is_valid_cn_id(m.group(1)):

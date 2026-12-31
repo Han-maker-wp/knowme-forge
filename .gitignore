@@ -45,6 +45,18 @@ stats.json
 scrub_report.json
 changelog.md
 
+# Browser exports, credentials & session artifacts (NEVER commit!)
+browser/
+*passwords*.csv
+*keepass*.csv
+*cookies*.json
+Login Data
+Cookies
+account_directory.json
+hygiene_report.json
+session_inventory.json
+bookmarks_clean.json
+
 # Local / private configuration & secrets
 config.toml
 *.local.toml

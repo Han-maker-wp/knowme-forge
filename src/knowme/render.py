@@ -17,6 +17,7 @@ from pathlib import Path
 import shutil
 
 from knowme.audit import audit_skill_dir
+from knowme.browser_vault import render_account_directory_markdown
 from knowme.config import KnowMeConfig, ensure_private_dir
 from knowme.merge import load_facts
 from knowme.relations import load_relationships
@@ -185,6 +186,7 @@ def _build_managed_section(
         extra_titles = {
             "stats-snapshot.md": "聊天数据确定性统计快照",
             "relationships.md": "跨平台关系网与针对性沟通建议（微信 + QQ）",
+            "account-directory.md": "浏览器站点、书签与账号目录地图（零明文凭据）",
         }
         for ref_name in sorted(written_refs):
             title = extra_titles.get(ref_name) or _REF_TITLES.get(ref_name, (ref_name, ""))[0]
@@ -266,6 +268,9 @@ def render_skill(
             ref_payloads[ref_name] = _render_reference_file(ref_name, grouped[ref_name])
     if renderable_rels:
         ref_payloads["relationships.md"] = _render_relationships_file(renderable_rels)
+    account_dir_md = render_account_directory_markdown(cfg)
+    if account_dir_md:
+        ref_payloads["account-directory.md"] = account_dir_md
     if stats:
         ref_payloads["stats-snapshot.md"] = _render_stats_snapshot(stats)
 

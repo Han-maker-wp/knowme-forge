@@ -11,6 +11,11 @@ import sys
 from knowme import __version__
 from knowme.audit import audit_repo_dir, audit_skill_dir, audit_zero_network_imports
 from knowme.batch import build_batches, export_weclone_csv
+from knowme.browser_vault import (
+    organize_bookmarks,
+    organize_password_csv,
+    organize_session_inventory,
+)
 from knowme.config import (
     KnowMeConfig,
     VALID_PRIVACY_PROFILES,
@@ -365,6 +370,37 @@ def _cmd_export_weclone_csv(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_browser_bookmarks(args: argparse.Namespace) -> int:
+    cfg = load_config(
+        Path(args.vault) if args.vault else None,
+        allow_inside_git=args.allow_inside_git,
+    )
+    res = organize_bookmarks(cfg, Path(args.input).expanduser().resolve())
+    _emit(res, args.json)
+    return 0
+
+
+def _cmd_browser_accounts(args: argparse.Namespace) -> int:
+    cfg = load_config(
+        Path(args.vault) if args.vault else None,
+        allow_inside_git=args.allow_inside_git,
+    )
+    kp = Path(args.keepass_out) if args.keepass_out else None
+    res = organize_password_csv(cfg, Path(args.input).expanduser().resolve(), keepass_csv_out=kp)
+    _emit(res, args.json)
+    return 0
+
+
+def _cmd_browser_sessions(args: argparse.Namespace) -> int:
+    cfg = load_config(
+        Path(args.vault) if args.vault else None,
+        allow_inside_git=args.allow_inside_git,
+    )
+    res = organize_session_inventory(cfg, Path(args.input).expanduser().resolve())
+    _emit(res, args.json)
+    return 0
+
+
 def _cmd_schedule(args: argparse.Namespace) -> int:
     vault = Path(args.vault).expanduser().resolve() if args.vault else default_vault_dir()
     units = render_systemd_units(vault)
@@ -495,6 +531,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_wc = sub.add_parser("export-weclone-csv", parents=[common], help="Export scrubbed chats to WeClone generic CSV format")
     p_wc.add_argument("--out", required=True)
     p_wc.set_defaults(func=_cmd_export_weclone_csv)
+
+    p_br = sub.add_parser(
+        "browser",
+        parents=[common],
+        help="Safely organize user-exported browser bookmarks, password CSVs (zero-secret directory + KeePassXC bridge), and session metadata (raw cookies discarded)",
+    )
+    br_sub = p_br.add_subparsers(dest="br_cmd", required=True)
+    p_br_bm = br_sub.add_parser("import-bookmarks", parents=[common], help="Clean, deduplicate, strip URL secrets, and categorize exported bookmarks (HTML/JSON)")
+    p_br_bm.add_argument("--input", required=True, help="Exported bookmarks.html or Chrome/Edge Bookmarks JSON")
+    p_br_bm.set_defaults(func=_cmd_browser_bookmarks)
+
+    p_br_ac = br_sub.add_parser("organize-accounts", parents=[common], help="Audit password CSV hygiene, build zero-secret site directory, and optionally emit KeePassXC CSV")
+    p_br_ac.add_argument("--input", required=True, help="User-exported Chrome/Edge/Firefox/Bitwarden password CSV")
+    p_br_ac.add_argument("--keepass-out", help="Optional path for mode-0600 KeePassXC import CSV (shred after importing to .kdbx)")
+    p_br_ac.set_defaults(func=_cmd_browser_accounts)
+
+    p_br_se = br_sub.add_parser("organize-sessions", parents=[common], help="Extract ONLY logged-in domain & expiry metadata from exported cookies JSON (raw cookie values discarded)")
+    p_br_se.add_argument("--input", required=True, help="Exported cookies JSON file")
+    p_br_se.set_defaults(func=_cmd_browser_sessions)
 
     p_sch = sub.add_parser("schedule-template", parents=[common], help="Print systemd --user timer and cron templates")
     p_sch.set_defaults(func=_cmd_schedule)

@@ -107,6 +107,26 @@ class KnowMeConfig:
     def relationships_stats_path(self) -> Path:
         return self.vault_dir / "relationships_stats.json"
 
+    @property
+    def browser_dir(self) -> Path:
+        return self.vault_dir / "browser"
+
+    @property
+    def bookmarks_clean_path(self) -> Path:
+        return self.browser_dir / "bookmarks_clean.json"
+
+    @property
+    def account_directory_path(self) -> Path:
+        return self.browser_dir / "account_directory.json"
+
+    @property
+    def hygiene_report_path(self) -> Path:
+        return self.browser_dir / "hygiene_report.json"
+
+    @property
+    def session_inventory_path(self) -> Path:
+        return self.browser_dir / "session_inventory.json"
+
 
 def default_vault_dir() -> Path:
     env_override = os.environ.get("KNOWME_VAULT_DIR") or os.environ.get("KNOWME_HOME")

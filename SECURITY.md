@@ -14,6 +14,7 @@ KnowMe Forge is built on a single overriding principle: **your personal WeChat d
 | **Sensitive personal facts entering a shared `know-me` Skill** | 3-tier privacy gate (`public` / `personal` / `sensitive`); `sensitive` facts are hard-blocked from rendering; mandatory post-render audit with automatic rollback | `src/knowme/render.py` (`assert all(f.privacy != "sensitive" ...)`) |
 | **Prompt injection from untrusted group chats** | XML data fencing (`<wechat_data_record>`), tag-breakout escaping, regex injection tagging, imperative/shell-command rejection before merge & render | `src/knowme/sanitize.py` |
 | **WeChat account ban or database corruption** | Strict read-only `wxkit` subcommand allowlist; never modifies WeChat DBs, never injects into WeChat, never sends automated messages | `_run_wxkit()` allowlist in `src/knowme/ingest.py` |
+| **Browser credential / cookie hijacking** | NEVER reads or decrypts live browser `Login Data` / `Cookies` DBs or OS Keyring/DPAPI; only processes user-exported files; raw cookie values are discarded in memory and plaintext passwords NEVER enter `know-me` Skill or AI batches | `src/knowme/browser_vault.py` + `_RAW_COOKIE_SECRET_RE` in `audit.py` |
 | **Local multi-user file snooping** | Vault directories created with `0700` permissions; vault files atomically written with `0600` permissions | `ensure_private_dir()`, `write_private_text()` |
 
 ---
