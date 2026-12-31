@@ -1,0 +1,3 @@
+{"category":"workflow","statement":"偏好先跑通可运行最小版本，再补文档与自动化测试","evidence":["jsonl:chat_demo_team:1"],"confidence":0.88,"privacy":"public","first_seen":"2025-10","last_seen":"2025-10","source":"wechat","tags":["engineering","workflow"]}
+{"category":"preference","statement":"偏好零第三方依赖或轻量级可审计的本地 CLI 工具","evidence":["jsonl:filehelper:1"],"confidence":0.86,"privacy":"public","first_seen":"2025-09","last_seen":"2025-09","source":"wechat","tags":["security","tooling"]}
+{"category":"schedule","statement":"晚间 21:00–23:00 为高效工作时段，极少熬夜至凌晨 2 点后","evidence":["jsonl:filehelper:5"],"confidence":0.80,"privacy":"personal","first_seen":"2025-11","last_seen":"2025-11","source":"wechat","tags":["schedule"]}

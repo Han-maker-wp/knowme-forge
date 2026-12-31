@@ -1,0 +1,40 @@
+name: CI & Privacy Audit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test-and-audit:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install package (dev)
+        run: python -m pip install -e ".[dev]"
+
+      - name: Run test suite
+        run: pytest -v
+
+      - name: Verify ZERO network imports in core package
+        run: |
+          python -c "
+          from pathlib import Path
+          from knowme.audit import audit_zero_network_imports
+          issues = audit_zero_network_imports(Path('src/knowme'))
+          assert not issues, f'Network imports detected: {issues}'
+          print('PASS: Zero network imports verified in src/knowme')
+          "
+
+      - name: Run repository privacy & anti-leak audit
+        run: knowme audit-repo . --json

@@ -1,0 +1,65 @@
+# =============================================================================
+# KnowMe Forge Privacy-First .gitignore
+# NEVER commit personal WeChat exports, keys, vaults, or private configs!
+# =============================================================================
+
+# Private runtime vault & data directories
+vault/
+.knowme/
+raw/
+scrubbed/
+batches/
+backups/
+vendor/
+
+# WeChat databases, keys, exports, and archives
+*.db
+*.db-wal
+*.db-shm
+*.kvdb
+*.kvdb-wal
+*.kvdb-shm
+*.kdbx
+*.tsv
+*.dat
+*key*.txt
+*keys*.json
+*wxid*
+xwechat_files/
+db_storage/
+
+# Distilled personal artifacts & review files
+facts.jsonl
+facts_candidates*.jsonl
+alias_map.json
+cursor.json
+review.md
+stats.json
+scrub_report.json
+changelog.md
+
+# Local / private configuration & secrets
+config.toml
+*.local.toml
+.env
+.env.*
+*.pem
+*.key
+*.p12
+
+# Python / packaging / IDE
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.DS_Store
+Thumbs.db

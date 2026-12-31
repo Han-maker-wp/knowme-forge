@@ -1,0 +1,46 @@
+# Example configuration for KnowMe Forge.
+# Copy or generate via `knowme init` into your PRIVATE vault directory
+# (default: ~/.local/share/knowme-forge/config.toml, mode 0600).
+# NEVER commit your real config.toml to Git!
+
+[paths]
+skill_dir = "~/.agents/skills/know-me"
+
+[privacy]
+# Choose one:
+# - "strict"       : Redacts bank cards, payment secrets, URL tokens, ID cards,
+#                    API keys, OTPs, phones, emails + HMAC speaker aliasing.
+# - "balanced"     : Redacts bank cards, payment secrets, URL tokens, ID cards,
+#                    API keys, OTPs + HMAC speaker aliasing.
+# - "payment-only" : Redacts bank cards (Luhn/UnionPay), CVV/payment passwords,
+#                    payment order IDs, and signed URL tokens; preserves all else.
+profile = "strict"
+
+# Auto-approve low-sensitivity `public` facts; keep `personal` facts in review.md.
+auto_approve_public = true
+require_review_personal = true
+
+# Hard invariant: `sensitive` facts are ALWAYS blocked from skill rendering.
+block_sensitive_render = true
+
+# Set true if you only want your own messages included in AI distillation batches.
+self_only_in_batches = false
+
+# Exclude specific chat names or IDs completely before scrubbing.
+excluded_chats = []
+
+# Generated randomly by `knowme init` (used for deterministic contact aliasing).
+alias_salt = "replace-with-random-hex-from-knowme-init"
+
+[source]
+wxkit_bin = "wxkit"
+wxid = ""
+include_groups = true
+include_moments = true
+include_favorites = true
+include_articles = true
+
+[lifecycle]
+# Mark approved facts untouched for 180+ days as `stale`, 365+ days as `archived`.
+stale_after_days = 180
+archive_after_days = 365
