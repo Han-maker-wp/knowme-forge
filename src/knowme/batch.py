@@ -35,7 +35,7 @@ def _format_record_line(msg: NormalizedMessage) -> str:
     warn = " [INJECTION_WARNING]" if msg.meta.get("injection_warning") else ""
     date_short = msg.date_iso[:16] if msg.date_iso else "unknown-date"
     return (
-        f'<wechat_data_record id="{msg.record_id}" date="{date_short}" '
+        f'<wechat_data_record id="{msg.record_id}" platform="{msg.platform}" date="{date_short}" '
         f'chat="{escape_data_fence(msg.chat_name)}" role="{role}" type="{msg.msg_type}"{warn}>\n'
         f"{safe_content}\n"
         f"</wechat_data_record>"
@@ -164,9 +164,12 @@ Valid `category` values: `{", ".join(VALID_CATEGORIES)}`
 
 ## Batches to Read
 See `{cfg.batches_dir / "manifest.json"}` ({manifest.batch_count} batch files, {manifest.total_records} records).
-After writing `{cfg.vault_dir / "facts_candidates.jsonl"}`, run:
+If `{cfg.batches_dir / "relationships_draft.md"}` exists, ALSO distill key contacts/groups into `{cfg.vault_dir / "relationships_candidates.jsonl"}` (one `RelationshipNode` JSON per line with `canonical_name`, `role`, `circle`, `platforms`, `closeness`, `shared_topics`, `communication_tone`, `advice_notes`, `evidence`, `first_seen`, `last_seen`, `privacy`=`personal` or `sensitive`).
+
+After writing candidates, run:
 ```bash
 knowme merge "{cfg.vault_dir / "facts_candidates.jsonl"}"
+knowme relations merge "{cfg.vault_dir / "relationships_candidates.jsonl"}"
 ```
 """
     write_private_text(cfg.batches_dir / "distill_prompt.md", distill_prompt)

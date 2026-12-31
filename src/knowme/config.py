@@ -95,6 +95,18 @@ class KnowMeConfig:
     def changelog_path(self) -> Path:
         return self.vault_dir / "changelog.md"
 
+    @property
+    def entity_map_path(self) -> Path:
+        return self.vault_dir / "entity_map.json"
+
+    @property
+    def relationships_path(self) -> Path:
+        return self.vault_dir / "relationships.jsonl"
+
+    @property
+    def relationships_stats_path(self) -> Path:
+        return self.vault_dir / "relationships_stats.json"
+
 
 def default_vault_dir() -> Path:
     env_override = os.environ.get("KNOWME_VAULT_DIR") or os.environ.get("KNOWME_HOME")

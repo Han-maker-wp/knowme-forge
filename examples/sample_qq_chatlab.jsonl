@@ -1,0 +1,6 @@
+{"_type":"meta","name":"Alex","platformId":"10001","type":"private"}
+{"_type":"member","platformId":"99999","accountName":"Me","isSelf":true}
+{"_type":"member","platformId":"10001","accountName":"Alex","isSelf":false}
+{"id":"q1","sender":"99999","timestamp":1760601600,"type":"text","content":"Alex，明天下午数模论文的模型验证部分我先用 Python 跑一版，代码放群里。"}
+{"id":"q2","sender":"10001","timestamp":1760601900,"type":"text","content":"好的，那我把 C++ 灵敏度分析也对齐好，晚上八点拉个会。"}
+{"id":"q3","sender":"99999","timestamp":1761206400,"type":"text","content":"顺便记一下，测试用合成订单号 4200001928374655443322110099 不要泄露。"}

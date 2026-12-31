@@ -12,7 +12,7 @@ batches/
 backups/
 vendor/
 
-# WeChat databases, keys, exports, and archives
+# WeChat & QQ databases, keys, exports, and archives
 *.db
 *.db-wal
 *.db-shm
@@ -25,12 +25,19 @@ vendor/
 *key*.txt
 *keys*.json
 *wxid*
+*nt_qq_*
 xwechat_files/
 db_storage/
+nt_db/
+qq_export/
 
 # Distilled personal artifacts & review files
 facts.jsonl
 facts_candidates*.jsonl
+relationships.jsonl
+relationships_candidates*.jsonl
+relationships_stats.json
+entity_map.json
 alias_map.json
 cursor.json
 review.md

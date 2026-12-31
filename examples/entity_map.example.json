@@ -1,0 +1,13 @@
+{
+  "entities": [
+    {
+      "canonical_name": "Alex",
+      "role": "teammate",
+      "circle": "数模竞赛组",
+      "is_group": false,
+      "wechat_ids": ["chat_demo_alex"],
+      "qq_ids": ["qq:10001"],
+      "names": ["Alex", "阿雷"]
+    }
+  ]
+}

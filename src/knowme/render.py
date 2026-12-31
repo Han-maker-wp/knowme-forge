@@ -19,7 +19,8 @@ import shutil
 from knowme.audit import audit_skill_dir
 from knowme.config import KnowMeConfig, ensure_private_dir
 from knowme.merge import load_facts
-from knowme.schema import CATEGORY_TO_REFERENCE, DistilledFact
+from knowme.relations import load_relationships
+from knowme.schema import CATEGORY_TO_REFERENCE, DistilledFact, RelationshipNode
 
 MARKER_BEGIN = "<!-- KNOWME_FORGE:BEGIN -->"
 MARKER_END = "<!-- KNOWME_FORGE:END -->"
@@ -38,6 +39,7 @@ class RenderResult:
     skill_dir: str
     backup_dir: str
     rendered_facts: int
+    rendered_relationships: int
     blocked_sensitive_count: int
     files_written: list[str]
     audit_findings: list[str]
@@ -96,18 +98,63 @@ def _render_reference_file(filename: str, facts: list[DistilledFact]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _render_relationships_file(rels: list[RelationshipNode]) -> str:
+    now_str = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M")
+    lines = [
+        "# 跨平台关系网与针对性沟通建议（微信 + QQ）",
+        "",
+        f"> 由 `knowme-forge` 自动维护（最近渲染：`{now_str}`）。仅包含经本人审核的 `public` / `personal` 关系节点；敏感关系已隔离在本地 vault，永不写入本文件。",
+        "> **AI 使用指引**：当用户询问如何回复某人、筹备团队协作、处理人际关系或起草消息时，结合下方角色、共同话题、沟通风格与建议要点给出个性化方案。",
+        "",
+    ]
+
+    by_circle: dict[str, list[RelationshipNode]] = defaultdict(list)
+    for r in rels:
+        by_circle[r.circle or "未分组"].append(r)
+
+    for circle in sorted(by_circle):
+        lines.extend(
+            [
+                f"## {circle}",
+                "",
+                "| 称呼 / 群名 | 角色 | 平台 | 亲密度 | 共同话题 | 沟通风格与 AI 建议 |",
+                "|---|---|---|:---:|---|---|",
+            ]
+        )
+        for r in sorted(by_circle[circle], key=lambda x: (-x.closeness, x.canonical_name)):
+            kind_badge = "（群）" if r.is_group else ""
+            plats = " + ".join(r.platforms)
+            topics = "、".join(r.shared_topics[:5]) if r.shared_topics else "—"
+            guidance_parts = []
+            if r.communication_tone:
+                guidance_parts.append(f"风格：{r.communication_tone}")
+            if r.advice_notes:
+                guidance_parts.append(f"建议：{r.advice_notes}")
+            guidance = "；".join(guidance_parts) or "—"
+            name_cell = f"{r.canonical_name}{kind_badge}".replace("|", "\\|")
+            lines.append(
+                f"| {name_cell} | `{r.role}` | {plats} | `{r.closeness:.2f}` | {topics.replace('|', '/')} | {guidance.replace('|', '/')} |"
+            )
+        lines.append("")
+
+    return "\n".join(lines)
+
+
 def _build_managed_section(
     approved: list[DistilledFact],
+    approved_rels: list[RelationshipNode],
     stats: dict[str, object] | None,
     written_refs: list[str],
     pending_count: int,
+    pending_rel_count: int,
 ) -> str:
     now_str = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M")
     lines = [
         MARKER_BEGIN,
-        "## KnowMe Forge 微信蒸馏画像（自动维护区）",
+        "## KnowMe Forge 微信 / QQ 蒸馏画像与关系网（自动维护区）",
         "",
-        f"> 最近同步：`{now_str}` ｜ 已生效事实：**{len(approved)}** 条（待审核 `{pending_count}` 条，敏感事实已物理隔离在本地 vault 中，永不写入本技能）。",
+        f"> 最近同步：`{now_str}` ｜ 已生效事实：**{len(approved)}** 条（待审 `{pending_count}`）｜ "
+        f"已生效关系节点：**{len(approved_rels)}** 个（待审 `{pending_rel_count}`）；敏感条目已物理隔离在本地 vault 中，永不写入本技能。",
         "",
     ]
 
@@ -126,10 +173,21 @@ def _build_managed_section(
         for f in top_highlights:
             lines.append(f"  - [{f.category}] {f.statement}")
 
+    if approved_rels:
+        circles = sorted({r.circle for r in approved_rels if r.circle})
+        lines.append(
+            f"- **关系网速览**：覆盖 **{len(approved_rels)}** 个跨平台关系节点（圈层：{'、'.join(circles[:6])}）。"
+            "涉及人际沟通、消息草稿或协作建议时，按需读取 `references/relationships.md`。"
+        )
+
     if written_refs:
         lines.append("- **按需参考文档（Progressive Disclosure）**：")
+        extra_titles = {
+            "stats-snapshot.md": "聊天数据确定性统计快照",
+            "relationships.md": "跨平台关系网与针对性沟通建议（微信 + QQ）",
+        }
         for ref_name in sorted(written_refs):
-            title = _REF_TITLES.get(ref_name, ("数据统计快照", ""))[0] if ref_name != "stats-snapshot.md" else "微信数据确定性统计快照"
+            title = extra_titles.get(ref_name) or _REF_TITLES.get(ref_name, (ref_name, ""))[0]
             lines.append(f"  - `references/{ref_name}` — {title}")
 
     lines.append(MARKER_END)
@@ -165,21 +223,32 @@ def render_skill(
     skill_dir_override: Path | None = None,
     dry_run: bool = False,
 ) -> RenderResult:
-    """Render approved `public`/`personal` facts into `<skill_dir>/SKILL.md` and `references/`."""
+    """Render approved `public`/`personal` facts AND relationships into `<skill_dir>`."""
     target_dir = (skill_dir_override or cfg.skill_dir).expanduser().resolve()
     all_facts = load_facts(cfg)
+    all_rels = load_relationships(cfg)
 
-    # HARD PRIVACY INVARIANT: Never allow `sensitive` facts to pass into rendering
+    # HARD PRIVACY INVARIANT: Never allow `sensitive` facts OR relationships to render
     blocked_sensitive = [f for f in all_facts if f.privacy == "sensitive"]
+    blocked_sensitive_rels = [r for r in all_rels if r.privacy == "sensitive"]
     renderable = [
         f
         for f in all_facts
         if f.status == "approved" and f.privacy in ("public", "personal")
     ]
+    renderable_rels = [
+        r
+        for r in all_rels
+        if r.status == "approved" and r.privacy in ("public", "personal")
+    ]
     assert all(f.privacy != "sensitive" for f in renderable), "Invariant violated: sensitive fact in renderable"
+    assert all(r.privacy != "sensitive" for r in renderable_rels), "Invariant violated: sensitive relationship in renderable"
 
     pending_count = sum(
         1 for f in all_facts if f.status == "pending" and f.privacy in ("public", "personal")
+    )
+    pending_rel_count = sum(
+        1 for r in all_rels if r.status == "pending" and r.privacy in ("public", "personal")
     )
 
     stats: dict[str, object] | None = None
@@ -195,14 +264,18 @@ def render_skill(
     for ref_name in _REF_TITLES:
         if grouped[ref_name]:
             ref_payloads[ref_name] = _render_reference_file(ref_name, grouped[ref_name])
+    if renderable_rels:
+        ref_payloads["relationships.md"] = _render_relationships_file(renderable_rels)
     if stats:
         ref_payloads["stats-snapshot.md"] = _render_stats_snapshot(stats)
 
     managed_block = _build_managed_section(
         renderable,
+        renderable_rels,
         stats,
         list(ref_payloads.keys()),
         pending_count,
+        pending_rel_count,
     )
 
     skill_md_path = target_dir / "SKILL.md"
@@ -226,7 +299,8 @@ def render_skill(
             skill_dir=str(target_dir),
             backup_dir="",
             rendered_facts=len(renderable),
-            blocked_sensitive_count=len(blocked_sensitive),
+            rendered_relationships=len(renderable_rels),
+            blocked_sensitive_count=len(blocked_sensitive) + len(blocked_sensitive_rels),
             files_written=files_to_write,
             audit_findings=[],
             dry_run=True,
@@ -257,7 +331,8 @@ def render_skill(
         skill_dir=str(target_dir),
         backup_dir=backup_dir,
         rendered_facts=len(renderable),
-        blocked_sensitive_count=len(blocked_sensitive),
+        rendered_relationships=len(renderable_rels),
+        blocked_sensitive_count=len(blocked_sensitive) + len(blocked_sensitive_rels),
         files_written=files_to_write,
         audit_findings=[],
         dry_run=False,

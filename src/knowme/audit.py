@@ -48,12 +48,16 @@ FORBIDDEN_NETWORK_MODULES = frozenset(
 )
 
 _WXID_RE = re.compile(r"\bwxid_[A-Za-z0-9_-]{6,}\b")
+_NT_QQ_HASH_RE = re.compile(r"\bnt_qq_[0-9a-fA-F]{16,}\b")
 _SQLCIPHER_HEX_KEY_RE = re.compile(r"(?:PRAGMA\s+key\s*=\s*\"?x'|db_key['\"]?\s*[:=]\s*['\"])[0-9a-fA-F]{64}")
 _HOME_PATH_RE = re.compile(r"(?:/home/(?!user\b|runner\b|alice\b|bob\b|example\b|yourname\b)[a-zA-Z0-9._-]+/|/Users/(?!user\b|runner\b|alice\b|bob\b|example\b|yourname\b)[a-zA-Z0-9._-]+/|C:\\\\Users\\\\(?!user\b|alice\b|bob\b|example\b)[a-zA-Z0-9._-]+\\\\)")
 
 _FORBIDDEN_REPO_FILENAMES = frozenset(
     {
         "facts.jsonl",
+        "relationships.jsonl",
+        "relationships_stats.json",
+        "entity_map.json",
         "alias_map.json",
         "cursor.json",
         "review.md",
@@ -61,6 +65,10 @@ _FORBIDDEN_REPO_FILENAMES = frozenset(
         "scrub_report.json",
         "config.toml",
         "personal_vault.kdbx",
+        "nt_msg.db",
+        "profile_info.db",
+        "group_info.db",
+        "recent_contact.db",
     }
 )
 _FORBIDDEN_REPO_EXTS = frozenset({".db", ".db-wal", ".db-shm", ".kvdb", ".kdbx", ".tsv"})
@@ -146,6 +154,9 @@ def audit_repo_dir(repo_dir: Path) -> list[str]:
         if not is_test_file:
             if _WXID_RE.search(text):
                 findings.append(f"{rel}: contains WeChat ID (wxid_*)")
+
+            if _NT_QQ_HASH_RE.search(text):
+                findings.append(f"{rel}: contains QQNT account hash (nt_qq_*)")
 
             if _SQLCIPHER_HEX_KEY_RE.search(text):
                 findings.append(f"{rel}: contains SQLCipher 64-hex key")

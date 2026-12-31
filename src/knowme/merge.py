@@ -17,6 +17,7 @@ from pathlib import Path
 import re
 
 from knowme.config import KnowMeConfig, write_private_text
+from knowme.relations import load_relationships, save_relationships
 from knowme.sanitize import validate_safe_statement
 from knowme.schema import DistilledFact
 from knowme.scrub import scrub_bank_and_payment
@@ -65,33 +66,49 @@ def _append_changelog(cfg: KnowMeConfig, entry: str) -> None:
     write_private_text(cfg.changelog_path, existing + f"- `{ts}` {entry}\n")
 
 
-def generate_review_markdown(cfg: KnowMeConfig, facts: list[DistilledFact]) -> Path:
-    """Write `vault/review.md` with checkboxes for pending personal/public facts."""
+def generate_review_markdown(cfg: KnowMeConfig, facts: list[DistilledFact] | None = None) -> Path:
+    """Write `vault/review.md` with checkboxes for pending facts AND pending relationship nodes."""
+    all_facts = load_facts(cfg) if facts is None else facts
+    all_rels = load_relationships(cfg)
+
     pending = [
         f
-        for f in facts
+        for f in all_facts
         if f.status == "pending" and f.privacy in ("public", "personal")
     ]
     approved = [
         f
-        for f in facts
+        for f in all_facts
         if f.status == "approved" and f.privacy in ("public", "personal")
     ]
-    sensitive = [f for f in facts if f.privacy == "sensitive"]
+    sensitive_facts = [f for f in all_facts if f.privacy == "sensitive"]
+
+    pending_rels = [
+        r
+        for r in all_rels
+        if r.status == "pending" and r.privacy in ("public", "personal")
+    ]
+    approved_rels = [
+        r
+        for r in all_rels
+        if r.status == "approved" and r.privacy in ("public", "personal")
+    ]
+    sensitive_rels = [r for r in all_rels if r.privacy == "sensitive"]
 
     lines = [
-        "# KnowMe Forge — 待审核画像提案 (`review.md`)",
+        "# KnowMe Forge — 待审核画像与关系网提案 (`review.md`)",
         "",
         "> 勾选 `- [x]` 表示批准写入 `know-me` 技能；改写为 `- [-]` 表示永久拒绝。",
         "> 编辑完后运行 `knowme review --sync-markdown && knowme render` 生效。",
-        f"> 当前统计：待审核 **{len(pending)}** 条 ｜ 已批准 **{len(approved)}** 条 ｜ 仅存保险库(sensitive) **{len(sensitive)}** 条（永不写入技能）。",
+        f"> 事实统计：待审核 **{len(pending)}** 条 ｜ 已批准 **{len(approved)}** 条 ｜ 仅存保险库(sensitive) **{len(sensitive_facts)}** 条。",
+        f"> 关系网统计：待审核 **{len(pending_rels)}** 条 ｜ 已批准 **{len(approved_rels)}** 条 ｜ 仅存保险库(sensitive) **{len(sensitive_rels)}** 条。",
         "",
-        "## 待审核条目（Pending）",
+        "## 待审核个人画像条目（Facts Pending）",
         "",
     ]
 
     if not pending:
-        lines.append("_暂无待审核条目。_")
+        lines.append("_暂无待审核个人画像条目。_")
     else:
         for f in sorted(pending, key=lambda x: (x.category, -x.confidence, x.id)):
             ev = ", ".join(f.evidence[:4])
@@ -102,13 +119,30 @@ def generate_review_markdown(cfg: KnowMeConfig, facts: list[DistilledFact]) -> P
                 f"{f.statement}  <!-- evidence: {ev} -->"
             )
 
+    lines.extend(["", "## 待审核关系网条目（Relationships Pending）", ""])
+    if not pending_rels:
+        lines.append("_暂无待审核关系网条目。_")
+    else:
+        for r in sorted(pending_rels, key=lambda x: (-x.closeness, x.canonical_name)):
+            plats = "+".join(r.platforms)
+            topics = "、".join(r.shared_topics[:4]) or "—"
+            lines.append(
+                f"- [ ] `{r.id}` [{r.privacy}][{r.role}/{r.circle}] ({plats}, closeness={r.closeness:.2f}, {r.first_seen}~{r.last_seen}) "
+                f"**{r.canonical_name}**｜话题：{topics}｜风格：{r.communication_tone or '—'}｜建议：{r.advice_notes or '—'}"
+            )
+
     lines.extend(["", "## 已批准条目预览（Approved）", ""])
-    if not approved:
+    if not approved and not approved_rels:
         lines.append("_暂无已批准条目。_")
     else:
         for f in sorted(approved, key=lambda x: (x.category, x.id)):
             lines.append(
                 f"- [x] `{f.id}` [{f.privacy}][{f.category}] ({f.first_seen}~{f.last_seen}) {f.statement}"
+            )
+        for r in sorted(approved_rels, key=lambda x: (-x.closeness, x.canonical_name)):
+            plats = "+".join(r.platforms)
+            lines.append(
+                f"- [x] `{r.id}` [{r.privacy}][{r.role}/{r.circle}] ({plats}) **{r.canonical_name}** — {r.advice_notes or r.communication_tone}"
             )
 
     write_private_text(cfg.review_path, "\n".join(lines) + "\n")
@@ -262,9 +296,11 @@ def apply_review_decisions(
     reject_ids: list[str] | None = None,
     sync_markdown: bool = False,
 ) -> dict[str, int]:
-    """Update fact approval statuses from CLI flags or edited `vault/review.md`."""
+    """Update fact AND relationship approval statuses from CLI flags or edited `vault/review.md`."""
     facts = load_facts(cfg)
-    by_id = {f.id: f for f in facts}
+    rels = load_relationships(cfg)
+    fact_by_id = {f.id: f for f in facts}
+    rel_by_id = {r.id: r for r in rels}
     approved_n = 0
     rejected_n = 0
     blocked_sensitive = 0
@@ -277,32 +313,33 @@ def apply_review_decisions(
             m = _REVIEW_CHECKBOX_RE.match(line.strip())
             if not m:
                 continue
-            mark, fid = m.group(1), m.group(2)
+            mark, item_id = m.group(1), m.group(2)
             if mark in ("x", "X"):
-                to_approve.add(fid)
+                to_approve.add(item_id)
             elif mark == "-":
-                to_reject.add(fid)
+                to_reject.add(item_id)
 
-    for fid in to_approve:
-        f = by_id.get(fid)
-        if not f:
+    for item_id in to_approve:
+        item = fact_by_id.get(item_id) or rel_by_id.get(item_id)
+        if not item:
             continue
-        if f.privacy == "sensitive":
+        if item.privacy == "sensitive":
             blocked_sensitive += 1
             continue
-        if f.status != "approved":
-            f.status = "approved"
+        if item.status != "approved":
+            item.status = "approved"
             approved_n += 1
 
-    for fid in to_reject:
-        f = by_id.get(fid)
-        if not f:
+    for item_id in to_reject:
+        item = fact_by_id.get(item_id) or rel_by_id.get(item_id)
+        if not item:
             continue
-        if f.status != "rejected":
-            f.status = "rejected"
+        if item.status != "rejected":
+            item.status = "rejected"
             rejected_n += 1
 
     save_facts(cfg, facts)
+    save_relationships(cfg, rels)
     generate_review_markdown(cfg, facts)
     if approved_n or rejected_n:
         _append_changelog(cfg, f"review: approved {approved_n}, rejected {rejected_n}.")

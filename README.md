@@ -1,6 +1,6 @@
 # KnowMe Forge
 
-> **隐私优先、零网络依赖的本地流水线**：只读提取个人微信 / 聊天数据，经本地确定性脱敏与统计后，由你的 AI Agent 蒸馏并增量维护一份结构化 **`know-me` Skill**（`SKILL.md` + `references/*.md`），让所有 AI 助手更懂你，同时为个人数字分身打好记忆底座。
+> **隐私优先、零网络依赖的本地流水线**：只读提取个人 **微信 + QQ** 聊天数据，经本地确定性脱敏、跨平台人物归并与统计后，由你的 AI Agent 蒸馏并增量维护一份结构化 **`know-me` Skill**（`SKILL.md` + `references/*.md` + 跨平台关系网 `references/relationships.md`），让所有 AI 助手既懂你的习惯，也了解你的关系网，给出真正有针对性的沟通与协作建议。
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
 [![Zero Dependencies](https://img.shields.io/badge/runtime%20deps-0-brightgreen.svg)](pyproject.toml)
@@ -29,12 +29,12 @@
 | 防护层 | 机制 | 可验证方式 |
 |---|---|---|
 | **1. 零网络外联核心** | 核心代码纯 Python 标准库，**0 个第三方运行时依赖**，不导入 `socket`/`requests`/`httpx`/`urllib.request` | `pytest` 内置 AST 静态审计测试 + `knowme doctor` |
-| **2. 严格只读数据源** | 调用 `wxkit` 时采用只读子命令白名单，绝不修改微信数据库、绝不注入微信进程、绝不自动发消息 | 源码 `src/knowme/ingest.py` 白名单可审 |
+| **2. 严格只读数据源** | 调用 `wxkit` 采用只读子命令白名单，读取已解密 QQ SQLite 使用 `mode=ro`，绝不修改数据库、绝不注入客户端、绝不自动发消息 | 源码 `ingest.py` & `qq_ingest.py` 白名单可审 |
 | **3. 仓库与数据物理隔离** | 所有个人数据强制存于 Git 仓库之外（默认 `~/.local/share/knowme-forge`，权限 `0700`/`0600`）；若指向 Git 仓库内部，CLI **直接拒绝运行** | `assert_vault_safe()` + `knowme doctor` |
 | **4. 三档本地确定性脱敏** | `strict`（默认）/ `balanced` / `payment-only`；内置 Luhn 算法校验银行卡、支付密码/CVV/交易单号、URL 签名参数（`AccessKeyId`/`Signature`/`token`）、身份证校验位与加盐 HMAC 联系人化名 | `knowme scrub` + `scrub_report.json` |
 | **5. 三级事实隐私门禁** | `public`（可自动入库）｜`personal`（进入 `review.md` 待本人勾选）｜`sensitive`（**代码级硬拦截**，仅存本地 vault，永不写入 `know-me`） | `src/knowme/render.py` 硬断言 + 渲染后自动审计与回滚 |
 | **6. 提示词注入隔离** | 聊天文本用 `<wechat_data_record>` 围栏封装并转义闭合标签，自动检测并拦截注入与 Shell 命令走私 | `src/knowme/sanitize.py` |
-| **7. Git 提交前防泄露守卫** | 内置 `knowme audit-repo` 与 `pre-commit` Hook，自动扫描 `wxid_*`、64 位 hex DB 密钥、银行卡/支付单号、私有路径、敏感文件名 | `scripts/install-git-hooks.sh` + GitHub Actions CI |
+| **7. Git 提交前防泄露守卫** | 内置 `knowme audit-repo` 与 `pre-commit` Hook，自动扫描 `wxid_*`、`nt_qq_*`、64 位 hex DB 密钥、银行卡/支付单号、私有路径、敏感文件名 | `scripts/install-git-hooks.sh` + GitHub Actions CI |
 
 > 完整威胁模型与合规边界请阅读 [SECURITY.md](SECURITY.md)。
 
@@ -44,15 +44,15 @@
 
 ```mermaid
 flowchart LR
-    A["本地微信 / 导出文件<br/>wxkit(只读) · JSONL · WeClone CSV · Archive"] -->|"knowme ingest<br/>增量游标"| B["L0 原始库<br/>vault/raw (0700, 仓外隔离)"]
+    A["本地微信 & QQ 数据源<br/>wxkit(只读) · JSONL · WeClone CSV<br/>QQ ChatLab / JSON / TXT / Decrypted SQLite"] -->|"knowme ingest<br/>增量游标"| B["L0 原始库<br/>vault/raw (0700, 仓外隔离)"]
     B -->|"knowme scrub<br/>银行卡/支付/URL令牌脱敏"| C["脱敏语料<br/>vault/scrubbed (0600)"]
-    C -->|"knowme stats<br/>纯本地确定性计算"| D["stats.json<br/>作息·域名·表达风格"]
-    C -->|"knowme batch<br/>XML 防注入围栏"| E["分批数据包<br/>vault/batches/*.md"]
-    E -->|"你的 AI Agent 按<br/>knowme-maintainer 技能蒸馏"| F["候选事实<br/>facts_candidates.jsonl"]
-    F -->|"knowme merge<br/>去重·冲突·时间衰减·三级门禁"| G["L1 事实库 + review.md<br/>public/personal/sensitive"]
+    C -->|"knowme stats &<br/>relations build"| D["统计 + 跨平台关系图<br/>entity_map 合并微信与QQ同一人"]
+    C -->|"knowme batch<br/>XML 防注入围栏"| E["分批数据包 + 关系草稿<br/>vault/batches/*.md"]
+    E -->|"AI Agent 按 knowme-maintainer<br/>蒸馏个人画像 + 关系建议"| F["facts_candidates.jsonl<br/>relationships_candidates.jsonl"]
+    F -->|"knowme merge &<br/>relations merge"| G["L1 事实库 + 关系库 + review.md<br/>public/personal/sensitive 三级门禁"]
     D --> H["knowme render<br/>备份 + 渲染 + 强制隐私审计"]
     G -->|"仅 approved 的<br/>public & personal"| H
-    H --> I["L2 know-me Skill<br/>SKILL.md 托管区块 + references/*.md"]
+    H --> I["L2 know-me Skill<br/>SKILL.md + references/relationships.md"]
 ```
 
 ---
@@ -78,44 +78,57 @@ knowme init --profile strict --skill-dir ~/.agents/skills/know-me
 knowme doctor --json
 ```
 
-### 3. 导入数据（四选一，支持增量）
+### 3. 导入微信与 QQ 数据（支持增量，多源可叠加）
 
 ```bash
+# --- 微信数据源 ---
 # 方式 A：通过 wxkit 只读读取本地桌面微信 4.x（Linux / macOS / Windows）
-# 首次使用需按 wxkit 文档完成本地密钥同步：wxkit keys sync
 knowme ingest --source wxkit --json
 
 # 方式 B：通用 JSONL（兼容 wxkit / Moect / 自定义导出）
 knowme ingest --source jsonl --input ./examples/sample_chats.jsonl --json
 
-# 方式 C：WeClone 通用 CSV 格式
+# 方式 C：WeClone 通用 CSV / 个人 Markdown 归档
 knowme ingest --source weclone-csv --input /path/to/weclone_csv_dir --json
-
-# 方式 D：个人 Markdown / JSON 归档（如文件传输助手笔记、收藏、链接）
 knowme ingest --source archive --input /path/to/wechat_archive_dir --json
+
+# --- QQ 数据源（支持 QQNT_Export / qq-dump / QQ_history_export / qq-chat-exporter / 官方 TXT）---
+knowme ingest --source qq-chatlab --input ./examples/sample_qq_chatlab.jsonl --self-uin 99999 --json
+knowme ingest --source qq-json --input /path/to/qq_export.json --self-uin 99999 --json
+knowme ingest --source qq-txt --input /path/to/qq_export.txt --self-name "我的昵称" --json
+knowme ingest --source qq-sqlite --input /path/to/decrypted_nt_msg.db --self-uin 99999 --json
 ```
 
-### 4. 本地脱敏、统计与打包
+### 4. 本地脱敏、统计、跨平台关系网归并与打包
 
 ```bash
 knowme scrub --json
 knowme stats --json
+
+# 可选：把同一人在微信和 QQ 上的账号合并成一个统一关系节点
+knowme entities link --name "Alex" --wechat "chat_demo_alex" --qq "10001" --role teammate --circle "数模竞赛组"
+# 或自动发现微信与 QQ 中同名的联系人并给出合并建议
+knowme entities suggest --json
+
+# 构建跨平台关系网统计与草稿（供 AI 提炼沟通风格与针对性建议）
+knowme relations build --json
 knowme batch --max-chars 24000 --json
 ```
 
-### 5. 由 AI Agent 蒸馏并维护 `know-me` Skill（无需额外 API Key）
+### 5. 由 AI Agent 蒸馏个人画像与关系网（无需额外 API Key）
 
 将仓库内置的通用技能 `skills/knowme-maintainer/SKILL.md` 安装到你的 Agent 技能目录（如 `~/.agents/skills/knowme-maintainer/`），然后直接对你的 AI 助手（Antigravity、Claude Code、Codex、Cursor 等）说：
 
-> “请按 `knowme-maintainer` 技能读取我本地 vault 里的 batches，蒸馏生成 `facts_candidates.jsonl` 并合并渲染到 `know-me`。”
+> “请按 `knowme-maintainer` 技能读取我本地 vault 里的 batches 与 `relationships_draft.md`，蒸馏生成 `facts_candidates.jsonl` 与 `relationships_candidates.jsonl`，合并后等待我审阅。”
 
 或者直接用示例文件体验完整流程：
 
 ```bash
 knowme merge ./examples/sample_candidates.jsonl --json
-# 打开 ~/.local/share/knowme-forge/review.md 勾选 [x] 批准 personal 事实
+knowme relations merge ./examples/sample_relationships.jsonl --json
+# 打开 ~/.local/share/knowme-forge/review.md 勾选 [x] 批准 personal 事实与关系网节点
 knowme review --sync-markdown --json
-# 安全渲染（自动保留原有手写段落，自动备份，自动跑渲染后隐私审计）
+# 安全渲染（自动保留原有手写段落，自动生成 references/relationships.md，自动跑隐私审计）
 knowme render --json
 knowme audit-skill --json
 ```
@@ -142,13 +155,15 @@ knowme schedule-template
 |---|---|
 | `knowme init` | 初始化仓外 `0700` 隐私保险库与 `config.toml` |
 | `knowme doctor` | 体检：仓外隔离、目录权限、零网络核心 AST 验证、`wxkit` 状态 |
-| `knowme ingest` | 只读增量采集（`wxkit` / `jsonl` / `weclone-csv` / `archive`） |
+| `knowme ingest` | 只读增量采集（微信：`wxkit`/`jsonl`/`weclone-csv`/`archive`；QQ：`qq-chatlab`/`qq-json`/`qq-txt`/`qq-sqlite`） |
 | `knowme scrub` | 本地确定性脱敏（`strict` / `balanced` / `payment-only`） |
 | `knowme stats` | 本地确定性行为与表达风格统计 |
+| `knowme entities link/list/suggest` | 跨平台人物归并（把同一人的微信与 QQ 关联为统一实体） |
+| `knowme relations build/merge` | 构建跨平台关系网统计草稿、合并并分级审核关系节点 |
 | `knowme batch` | 生成带 XML 防注入围栏的分批蒸馏数据包 |
-| `knowme merge <file>` | 校验、去重、合并证据、处理冲突与时间衰减、生成 `review.md` |
-| `knowme review` | 同步 `review.md` 勾选状态或按 ID 批准/拒绝 |
-| `knowme render` | 备份并安全更新 `SKILL.md` 托管区块与 `references/*.md`（强制审计） |
+| `knowme merge <file>` | 校验、去重、合并个人事实、处理冲突与时间衰减、生成 `review.md` |
+| `knowme review` | 同步 `review.md` 勾选状态（同时支持个人事实与关系网节点） |
+| `knowme render` | 备份并安全更新 `SKILL.md` 托管区块与 `references/*.md`（含 `relationships.md`，强制审计） |
 | `knowme audit-skill` | 扫描 `know-me` 技能目录，确保零支付凭据/密钥/注入泄露 |
 | `knowme audit-repo` | 扫描 Git 仓库，确保零 `wxid_*`/数据库/密钥/个人路径泄露 |
 | `knowme export-weclone-csv` | 导出脱敏后的 WeClone 通用 CSV |

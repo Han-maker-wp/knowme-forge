@@ -1,6 +1,6 @@
 # KnowMe Forge
 
-> **Privacy-first, zero-dependency local pipeline** that transforms personal WeChat & chat archives into a verified, incrementally maintained **`know-me` AI Agent Skill** (`SKILL.md` + `references/*.md`), without leaking raw chats, bank cards, payment secrets, or sensitive personal facts.
+> **Privacy-first, zero-dependency local pipeline** that transforms personal **WeChat & QQ** chat archives into a verified, incrementally maintained **`know-me` AI Agent Skill** (`SKILL.md` + `references/*.md` + cross-platform Relationship Graph `references/relationships.md`), without leaking raw chats, bank cards, payment secrets, or sensitive personal facts.
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
 [![Zero Dependencies](https://img.shields.io/badge/runtime%20deps-0-brightgreen.svg)](pyproject.toml)
